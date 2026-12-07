@@ -14,7 +14,93 @@ PATRONES = {
     "parpadeador": [0x0000, 0x1C00, 0x0000, 0x0000],
     "bloque":      [0x0000, 0x1800, 0x0018, 0x0000],
 }
-ORDEN = ["planeador", "parpadeador", "bloque"]  # indice 0, 1, 2
+ORDEN = ["planeador", "parpadeador", "bloque"]  # indice 0, 1, 2 (no cambian)
+
+# ---- Modo espectaculo (lo usan vida.asm y gen_patrones.py) ----
+# Cada figura se muestra POSE_N-1 cuadros quieta (la "pose") y despues se sueltan
+# las reglas. Cuando la figura queda quieta, o llega a CAP_GEN generaciones, se
+# muestra DWELL-1 cuadros mas y se pasa sola a la siguiente. AUTO = 0 lo apaga
+# (solo cambia con el boton de reinicio).
+POSE_N = 15
+DWELL = 20
+CAP_GEN = 40
+AUTO = 1
+
+# ---- Figuras con sentido (indice 3 en adelante) ----
+# Se dibujan en texto ('#' viva, '.' muerta). Para agregar una: ponerla aqui,
+# correr gen_patrones.py y luego ensamblador.py.
+DIBUJOS = {
+    "corazon": [
+        ".##..##.",
+        "#..##..#",
+        "#......#",
+        "#......#",
+        ".#....#.",
+        "..#..#..",
+        "...##...",
+        "........",
+    ],
+    "bellota": [         # 7 celdas que explotan en una nube (la "acorn")
+        "........",
+        ".#......",
+        "...#....",
+        "##..###.",
+        "........",
+        "........",
+        "........",
+        "........",
+    ],
+    "diamante": [        # termina en un oscilador que late
+        "...##...",
+        "..#..#..",
+        ".#....#.",
+        "#......#",
+        "#......#",
+        ".#....#.",
+        "..#..#..",
+        "...##...",
+    ],
+    "cruz": [
+        "...##...",
+        "...##...",
+        "...##...",
+        "########",
+        "########",
+        "...##...",
+        "...##...",
+        "...##...",
+    ],
+    "carita": [          # se desvanece
+        "..####..",
+        ".#....#.",
+        "#.#..#.#",
+        "#......#",
+        "#.#..#.#",
+        "#..##..#",
+        ".#....#.",
+        "..####..",
+    ],
+    "estrella": [
+        "...##...",
+        "...##...",
+        "########",
+        "..####..",
+        "...##...",
+        "..#..#..",
+        ".#....#.",
+        "........",
+    ],
+    "choque": [          # dos planeadores de frente
+        "........",
+        ".#......",
+        "..#.....",
+        "###.....",
+        ".......#",
+        ".....#.#",
+        "......##",
+        "........",
+    ],
+}
 
 
 def celda_viva(palabras, x, y):
@@ -37,6 +123,15 @@ def convertir_patron(filas):
     """8 cadenas de 8 caracteres ('#' viva, '.' muerta) -> 4 palabras."""
     return desde_celdas([(x, y) for y, f in enumerate(filas)
                          for x, c in enumerate(f) if c == "#"])
+
+
+def _registrar_dibujos():
+    for nombre, filas in DIBUJOS.items():
+        PATRONES[nombre] = convertir_patron(filas)
+        ORDEN.append(nombre)
+
+
+_registrar_dibujos()
 
 
 def vecinos(palabras, x, y):
@@ -76,6 +171,37 @@ def generaciones(palabras, n):
     for _ in range(n):
         res.append(siguiente_generacion(res[-1]))
     return res
+
+
+def espectaculo(n_frames):
+    """Cuadros que debe mostrar la matriz en modo espectaculo, sin tocar botones.
+    Refleja exactamente la logica de vida.asm (pose, calculo, fin, espera, avance)."""
+    frames = []
+    idx = 0
+    while True:
+        g = list(PATRONES[ORDEN[idx]])
+        cont = 0
+        frames.append(tuple(g))            # OUT 1 despues de INIT_PATRON
+        hold, fin = POSE_N, False
+        while True:
+            if len(frames) >= n_frames:
+                return frames[:n_frames]
+            if hold:
+                hold -= 1
+                if hold:
+                    frames.append(tuple(g))
+                    continue
+                if fin:
+                    break                   # avanzar al siguiente patron
+            sig = siguiente_generacion(g)
+            if AUTO and sig == g:
+                fin, hold = True, DWELL
+            g = sig
+            cont += 1
+            if AUTO and cont == CAP_GEN:
+                fin, hold = True, DWELL
+            frames.append(tuple(g))
+        idx = (idx + 1) % len(ORDEN)
 
 
 if __name__ == "__main__":

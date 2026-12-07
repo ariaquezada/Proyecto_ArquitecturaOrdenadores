@@ -104,32 +104,55 @@ def probar_vida(gens=12):
         rom = asm.ensamblar(f.read())
     print(f"ROM: {len(rom)} palabras de 2048")
     todo_ok = True
+    # --- 1) cada figura elegida con el boton de reinicio: pose y luego las generaciones
     for idx, nombre in enumerate(ref.ORDEN):
-        # patron 0 al arrancar; para 1 y 2 se pulsa reinicio (bit 3 = 8)
-        botones = {k: 8 for k in range(idx)}
-        # el reinicio se consume en las primeras lecturas; pantallas extra al inicio
-        cpu = CPU(rom, botones, max_pantallas=1 + idx + gens)
+        botones = {k: 8 for k in range(idx)}      # idx pulsaciones de reinicio
+        cpu = CPU(rom, botones, max_pantallas=1 + idx + ref.POSE_N + gens)
         cpu.correr()
         esperado = ref.generaciones(ref.PATRONES[nombre], gens)
-        obtenido = cpu.pantallas[1 + idx - 1 + 0:]  # desde la pantalla del patron elegido
-        obtenido = cpu.pantallas[idx:idx + gens + 1]
+        obtenido = [cpu.pantallas[idx]] + cpu.pantallas[idx + ref.POSE_N: idx + ref.POSE_N + gens]
         ok = obtenido == esperado
         todo_ok &= ok
-        medio = sum(cpu.instr_por_pantalla[idx + 1:]) / max(1, gens)
+        medio = sum(cpu.instr_por_pantalla[idx + ref.POSE_N:]) / max(1, gens)
         print(f"{nombre:12s} {'OK ' if ok else 'FALLA'}  instr/generacion ~ {medio:,.0f}")
         if not ok:
             for g, (o, e) in enumerate(zip(obtenido, esperado)):
                 if o != e:
                     print(f"  gen {g}: CPU={[hex(x) for x in o]} modelo={[hex(x) for x in e]}")
                     break
-    # variables al final del ultimo patron
-    print("RAM variables  cont=%d pobl=%d retardo=%d patron=%d tiempo=%d"
-          % tuple(cpu.ram[12:17]))
-    print("visitadas      ", [hex(x) for x in cpu.ram[8:12]])
-    # prueba de botones: pausa, rapido, lento
-    cpu = CPU(rom, {3: 1, 6: 0, 7: 2, 8: 2, 9: 4}, max_pantallas=8)
+    # --- 2) espectaculo completo (solo si AUTO = 1; con AUTO = 0 cada figura sigue hasta que se pulse reinicio)
+    if ref.AUTO:
+        n = len(ref.espectaculo(10**6 if False else 1))  # (solo para tener la funcion cargada)
+        total = 0
+        cuadros = ref.espectaculo(6000)
+        # cuadros hasta que termina la vuelta completa y empieza de nuevo el planeador
+        fin_vuelta = next(i for i in range(10, len(cuadros))
+                          if cuadros[i] == tuple(ref.PATRONES["planeador"]) and cuadros[i - 1] != cuadros[i])
+        n = fin_vuelta + 1 + ref.POSE_N
+        cpu = CPU(rom, {}, max_pantallas=n)
+        cpu.correr()
+        esperado = ref.espectaculo(n)
+        ok = [tuple(p) for p in cpu.pantallas] == esperado
+        todo_ok &= ok
+        print(f"espectaculo  {'OK ' if ok else 'FALLA'}  {n} cuadros, {len(ref.ORDEN)} figuras y vuelta al inicio")
+        if not ok:
+            for i, (o, e) in enumerate(zip(cpu.pantallas, esperado)):
+                if tuple(o) != e:
+                    print(f"  cuadro {i}: CPU={[hex(x) for x in o]} modelo={[hex(x) for x in e]}")
+                    break
+    else:
+        cpu = CPU(rom, {}, max_pantallas=400)
+        cpu.correr()
+        esp = [tuple(p) for p in ref.generaciones(ref.PATRONES['planeador'], 400)]
+        pose = [esp[0]] * ref.POSE_N
+        ok = [tuple(p) for p in cpu.pantallas] == pose + esp[1:400 - ref.POSE_N + 1]
+        todo_ok &= ok
+        print(f"sin cambio automatico  {'OK ' if ok else 'FALLA'}  400 cuadros y sigue en el planeador")
+    # --- 3) botones: pausa, rapido, lento
+    cpu = CPU(rom, {3: 1, 6: 0, 7: 2, 8: 2, 9: 4}, max_pantallas=40)
     cpu.correr(2_000_000)
     print("botones: retardo final =", cpu.retardo, "(esperado 8: -2 -2 +2 desde 10 = 8)")
+    todo_ok &= (cpu.retardo == 8)
     return todo_ok
 
 

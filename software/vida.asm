@@ -42,6 +42,13 @@
 .equ IPN       T0     ; INIT_PATRON
 
 ; ---- Constantes ----
+.equ HOLD      44     ; espera: cuadros que faltan antes de seguir (pose o fin)
+.equ FIN       45     ; 1 = la figura ya termino; al acabar la espera pasa a la siguiente
+.equ POSE_N 15     ; (lo escribe gen_patrones.py)
+.equ DWELL 20     ; (lo escribe gen_patrones.py)
+.equ CAP_GEN 40     ; (lo escribe gen_patrones.py)
+.equ AUTO 1      ; (lo escribe gen_patrones.py)  1 = pasa sola a la siguiente figura
+.equ N_PATRONES 10     ; cantidad de patrones (lo escribe gen_patrones.py)
 .equ RET_MIN   2      ; retardo minimo (20 ms)
 .equ RET_MAX   50     ; retardo maximo (500 ms)
 .equ RET_PASO  2
@@ -111,12 +118,13 @@ BUCLE:
     PUSH 8
     AND
     JZ NO_REINICIO
+SIGUIENTE:
     PUSH PATRON
     LOAD
     PUSH 1
     ADD
     DUP
-    PUSH 3
+    PUSH N_PATRONES
     SUB
     JNZ PAT_OK
     DROP
@@ -182,6 +190,28 @@ NO_LENTO:
     AND
     JNZ BUCLE
 
+    ; --- espera: pose inicial de la figura o pausa al terminar (no calcula)
+    PUSH HOLD
+    LOAD
+    JZ CALCULAR
+    PUSH HOLD
+    LOAD
+    PUSH 1
+    SUB
+    DUP
+    PUSH HOLD
+    STORE               ; HOLD-- (deja el nuevo valor en la pila)
+    JNZ MOSTRAR_ESPERA
+    PUSH FIN
+    LOAD
+    JNZ SIGUIENTE       ; termino la espera final: siguiente figura
+    JMP CALCULAR        ; termino la pose: soltar las reglas
+MOSTRAR_ESPERA:
+    PUSH 0
+    OUT 1
+    JMP BUCLE
+
+CALCULAR:
     ; --- limpiar generacion siguiente y poblacion
     PUSH 0
     PUSH 4
@@ -291,6 +321,34 @@ SIGUE_CELDA:
     SUB
     JNZ LY              ; mientras Y != 8
 
+    ; --- figura quieta? (siguiente == actual)
+    PUSH 0
+    LOAD
+    PUSH 4
+    LOAD
+    XOR
+    PUSH 1
+    LOAD
+    PUSH 5
+    LOAD
+    XOR
+    OR
+    PUSH 2
+    LOAD
+    PUSH 6
+    LOAD
+    XOR
+    OR
+    PUSH 3
+    LOAD
+    PUSH 7
+    LOAD
+    XOR
+    OR
+    JNZ NO_QUIETA
+    CALL MARCAR_FIN
+NO_QUIETA:
+
     ; --- copiar siguiente -> actual, actualizar contadores y mostrar
     CALL COPIAR_BUFFER
     PUSH CONT
@@ -299,6 +357,13 @@ SIGUE_CELDA:
     ADD
     PUSH CONT
     STORE
+    PUSH CONT
+    LOAD
+    PUSH CAP_GEN
+    SUB
+    JNZ NO_TOPE
+    CALL MARCAR_FIN
+NO_TOPE:
     PUSH TIEMPO
     LOAD
     PUSH RETARDO
@@ -509,6 +574,7 @@ ESC_GUARDAR:
 ; Carga GEN_ACT, copia a VISIT y reinicia contadores.
 ; ============================================================
 INIT_PATRON:
+; ---BEGIN_PATRONES (generado por gen_patrones.py, no editar a mano)---
     PUSH IPN
     STORE
     PUSH 0
@@ -525,24 +591,49 @@ INIT_PATRON:
     STORE
     PUSH IPN
     LOAD
-    JZ IP_PLANEADOR
+    JZ IP_0
     PUSH IPN
     LOAD
     PUSH 1
     SUB
-    JZ IP_PARPADEADOR
-    ; bloque: RAM[1] = 0x1800, RAM[2] = 0x0018
-    PUSH 1536
-    SHL
-    SHL                 ; 0x600 << 2 = 0x1800
-    PUSH 1
-    STORE
-    PUSH 24
+    JZ IP_1
+    PUSH IPN
+    LOAD
     PUSH 2
-    STORE
-    JMP IP_FIN
-IP_PLANEADOR:
-    ; RAM[0] = 0x0402, RAM[1] = 0x0007
+    SUB
+    JZ IP_2
+    PUSH IPN
+    LOAD
+    PUSH 3
+    SUB
+    JZ IP_3
+    PUSH IPN
+    LOAD
+    PUSH 4
+    SUB
+    JZ IP_4
+    PUSH IPN
+    LOAD
+    PUSH 5
+    SUB
+    JZ IP_5
+    PUSH IPN
+    LOAD
+    PUSH 6
+    SUB
+    JZ IP_6
+    PUSH IPN
+    LOAD
+    PUSH 7
+    SUB
+    JZ IP_7
+    PUSH IPN
+    LOAD
+    PUSH 8
+    SUB
+    JZ IP_8
+    JMP IP_9
+IP_0:                  ; planeador
     PUSH 1026
     PUSH 0
     STORE
@@ -550,13 +641,265 @@ IP_PLANEADOR:
     PUSH 1
     STORE
     JMP IP_FIN
-IP_PARPADEADOR:
-    ; RAM[1] = 0x1C00
+IP_1:                  ; parpadeador
     PUSH 1792
     SHL
-    SHL                 ; 0x700 << 2 = 0x1C00
+    SHL
     PUSH 1
     STORE
+    JMP IP_FIN
+IP_2:                  ; bloque
+    PUSH 1536
+    SHL
+    SHL
+    PUSH 1
+    STORE
+    PUSH 24
+    PUSH 2
+    STORE
+    JMP IP_FIN
+IP_3:                  ; corazon
+    PUSH 153
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    PUSH 102
+    OR
+    PUSH 0
+    STORE
+    PUSH 129
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    PUSH 129
+    OR
+    PUSH 1
+    STORE
+    PUSH 36
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    PUSH 66
+    OR
+    PUSH 2
+    STORE
+    PUSH 24
+    PUSH 3
+    STORE
+    JMP IP_FIN
+IP_4:                  ; bellota
+    PUSH 512
+    PUSH 0
+    STORE
+    PUSH 115
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    PUSH 8
+    OR
+    PUSH 1
+    STORE
+    JMP IP_FIN
+IP_5:                  ; diamante
+    PUSH 1155
+    SHL
+    SHL
+    SHL
+    PUSH 0
+    STORE
+    PUSH 129
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    PUSH 66
+    OR
+    PUSH 1
+    STORE
+    PUSH 66
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    PUSH 129
+    OR
+    PUSH 2
+    STORE
+    PUSH 1545
+    SHL
+    SHL
+    PUSH 3
+    STORE
+    JMP IP_FIN
+IP_6:                  ; cruz
+    PUSH 1542
+    SHL
+    SHL
+    PUSH 0
+    STORE
+    PUSH 255
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    PUSH 24
+    OR
+    PUSH 1
+    STORE
+    PUSH 24
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    PUSH 255
+    OR
+    PUSH 2
+    STORE
+    PUSH 1542
+    SHL
+    SHL
+    PUSH 3
+    STORE
+    JMP IP_FIN
+IP_7:                  ; carita
+    PUSH 66
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    PUSH 60
+    OR
+    PUSH 0
+    STORE
+    PUSH 129
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    PUSH 165
+    OR
+    PUSH 1
+    STORE
+    PUSH 153
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    PUSH 165
+    OR
+    PUSH 2
+    STORE
+    PUSH 60
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    PUSH 66
+    OR
+    PUSH 3
+    STORE
+    JMP IP_FIN
+IP_8:                  ; estrella
+    PUSH 1542
+    SHL
+    SHL
+    PUSH 0
+    STORE
+    PUSH 60
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    PUSH 255
+    OR
+    PUSH 1
+    STORE
+    PUSH 1155
+    SHL
+    SHL
+    SHL
+    PUSH 2
+    STORE
+    PUSH 66
+    PUSH 3
+    STORE
+    JMP IP_FIN
+IP_9:                  ; choque
+    PUSH 512
+    PUSH 0
+    STORE
+    PUSH 1796
+    PUSH 1
+    STORE
+    PUSH 1284
+    SHL
+    SHL
+    SHL
+    SHL
+    SHL
+    PUSH 2
+    STORE
+    PUSH 192
+    PUSH 3
+    STORE
+    JMP IP_FIN
+; ---END_PATRONES---
 IP_FIN:
     ; visitadas = actual (las celdas iniciales ya estuvieron vivas)
     PUSH 0
@@ -581,6 +924,27 @@ IP_FIN:
     PUSH 0
     PUSH TIEMPO
     STORE
+    PUSH POSE_N
+    PUSH HOLD
+    STORE               ; pose: la figura se ve quieta POSE_N-1 cuadros
+    PUSH 0
+    PUSH FIN
+    STORE
+    RET
+
+; ============================================================
+; MARCAR_FIN: si AUTO, avisa que la figura termino y empieza la espera final
+; ============================================================
+MARCAR_FIN:
+    PUSH AUTO
+    JZ MF_RET
+    PUSH 1
+    PUSH FIN
+    STORE
+    PUSH DWELL
+    PUSH HOLD
+    STORE
+MF_RET:
     RET
 
 ; ============================================================
@@ -604,3 +968,4 @@ COPIAR_BUFFER:
     PUSH 3
     STORE
     RET
+    
